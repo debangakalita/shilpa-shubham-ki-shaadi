@@ -1,7 +1,7 @@
 const $=s=>document.querySelector(s), scene=$('#scene'),world=$('#world')
 const guest={girl:false,cab:false,coat:'teal',wedding:'ivory',party:'black'}
 const titles=['New message','Invitation','Play as','Tickets','Road to Karjat','Dhol welcome','First buggy','Sangeet outfit','Sangeet','The bar','Midnight snack','Wedding outfit','Shaadi','Party outfit','Afterparty','Goodbye','A letter','Gift']
-const media={welcome:'',sangeet:'',wedding:'varmala.mp4',party:'',photo:'wedding-family.png'}
+const media={welcome:'',sangeet:'',wedding:'varmala.mp4',party:'',photo:'wedding-family.webp'}
 let current=0,seq=0,locked=false,tempo=0,music=true,audio,effects
 const palettes={night:'#28236a,#6862b9',sunset:'#5644b9,#ffa2bc',dusk:'#658bf6,#e0ceff',party:'#28105e,#ab39d4',dawn:'#9581ff,#ffd3aa'}
 function at(el,x,y,w,cls='',parent=scene){
@@ -25,11 +25,69 @@ function backdrop(key,ground=true){
  if(ground){let a=art('grass',50,94,100,'',null,world);a.style.cssText='width:101%;height:12%;left:50%;top:94%';let b=document.createElement('div');b.style.cssText='position:absolute;inset:99% 0 0;background:#64a227';world.append(b)}
  if(key)for(let i=0;i<12;i++){let star=at(document.createElement('span'),(i*27+7)%100,8+(i*19)%70,3,'spark',world);star.textContent='+';star.style.animationDelay=-i*.3+'s'}
 }
-function go(n){
+// Numeric entries identify sprite sheets. Each scene waits only for its own art.
+const assets=[
+ [],[],[],['ticket.svg','BOM.svg','NMI.svg'],[1,4],[1,6],[1,4],
+ [1,4,5],[4,5,7,8],[9,'bar.webp'],[2],[2,4,5],[3,7],[3,4,5],
+ [4,5,7],[1,4],[media.photo],[4]
+]
+const images=new Map()
+function readyImage(key,priority='low'){
+ const previous=images.get(key)
+ if(previous){
+  if(priority==='high')previous.image.fetchPriority='high'
+  return previous.ready
+ }
+ const sheet=typeof key==='number'
+ const image=new Image()
+ image.fetchPriority=priority
+ image.src=sheet?sheetNames[key]+'.webp':key
+ const ready=image.decode().then(()=>{
+  if(sheet)sheets[key]=image
+ }).catch(error=>{images.delete(key);throw error})
+ images.set(key,{image,ready})
+ return ready
+}
+function warm(keys){
+ for(const key of keys)readyImage(key).catch(()=>{})
+}
+let navigation=0
+async function go(n){
  if(n<0||n>=screens.length)return
+ const token=++navigation
+ seq++
+ locked=true
+ $('#loading')?.remove()
+ const notice=document.createElement('button')
+ notice.id='loading'
+ notice.disabled=true
+ notice.textContent='Loading…'
+ const timer=setTimeout(()=>{if(token===navigation)$('#game').append(notice)},300)
+ try{
+  await Promise.all([0,...assets[n]].map(k=>readyImage(k,'high')))
+ }catch{
+  clearTimeout(timer)
+  if(token!==navigation)return
+  notice.textContent='Tap to retry'
+  notice.disabled=false
+  notice.onclick=()=>go(n)
+  $('#game').append(notice)
+  return
+ }
+ clearTimeout(timer)
+ notice.remove()
+ if(token!==navigation)return
+ requestAnimationFrame(()=>{
+  if(token!==navigation)return
+  warm(assets[n+1]||[])
+  if(n===1||n===2)warm([1,4])
+  if(n===9)warm(['sangeet-1.webp','5971.jpg','sangeet-selfie.webp'])
+  if(n===12)warm(['varmala.jpg'])
+  if(n===14)warm(['afterparty.webp',media.photo])
+ })
  scene.querySelector("video")?.pause()
  stopNightSound()
- seq++;locked=false;current=n;tempo=0
+ locked=false;current=n;tempo=0
  scene.replaceChildren();scene.style.animation='none';void scene.offsetWidth;scene.style.animation=''
  backdrop(n===17?'sunset':n===14?'party':n===13?'night':n===11?null:n===10?'night':n===9||n===8?'sunset':n===7?'dusk':null,n!==3&&n!==4)
  try{sessionStorage.setItem("karjatGuest",JSON.stringify(guest))}catch{};screens[n]();syncMusic();location.hash='screen-'+(n+1)
@@ -364,6 +422,7 @@ const screens=[
     frame.querySelector('video')?.pause()
     index=(i+memories.length)%memories.length
     const [src,description]=memories[index]
+    warm([1,-1,2].map(offset=>memories[(index+offset+memories.length)%memories.length][0].replace('.mp4','.jpg')))
     const clip=src.endsWith('.mp4')
     const item=clip?document.createElement('video'):new Image()
     const count=document.createElement('figcaption')
@@ -631,4 +690,6 @@ $('#menu').onclick=()=>{
 $('#close').onclick=()=>$('dialog').close()
 try{Object.assign(guest,JSON.parse(sessionStorage.getItem("karjatGuest")))}catch{}
 function fromHash(){let n=Number(location.hash.split('-')[1]);go(n>=1&&n<=18?n-1:0)}
-Promise.all(sheets.map(im=>im.decode())).then(()=>{enableAudio();fromHash();window.onhashchange=()=>{if(location.hash!=='#screen-'+(current+1))fromHash()}})
+enableAudio()
+fromHash()
+window.onhashchange=()=>{if(location.hash!=='#screen-'+(current+1))fromHash()}

@@ -1,5 +1,6 @@
 // Rectangles in the concept sheets. Sky pixels around each sprite are keyed out.
-const sheets=['0a10','40e3','2ba2','1461','more','cast','guests','newlyweds','shilpa','toast'].map(name=>{let im=new Image();im.src=name+'.png';return im})
+const sheetNames=['0a10','40e3','2ba2','1461','more','cast','guests','newlyweds','shilpa','toast']
+const sheets=[]
 const sprites={
  shilpaStage:[8,0,0,1254,1254,'raw'],shubhamStage:[7,0,512,512,512,'raw'],
  shilpaDJ:[7,512,0,512,512,'raw'],shubhamDJ:[7,512,512,512,512,'raw'],
